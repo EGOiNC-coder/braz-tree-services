@@ -24,26 +24,42 @@ if (menuToggle && nav) {
 const year = document.querySelector("#year");
 if (year) year.textContent = new Date().getFullYear();
 
-// Quote form: prepares an email draft. Set the real company email before launch.
+// Quote form: sends submissions to the company email through FormSubmit.
 const BUSINESS_EMAIL = "braztreeservices@gmail.com";
 const quoteForm = document.querySelector("#quote-form");
 const formNote = document.querySelector("#form-note");
 
 if (quoteForm) {
-  quoteForm.addEventListener("submit", (event) => {
+  quoteForm.addEventListener("submit", async (event) => {
     event.preventDefault();
+    if (!quoteForm.reportValidity()) return;
 
-    if (BUSINESS_EMAIL.startsWith("REPLACE-")) {
-      formNote.textContent = "The form is not connected yet. Please call 774-274-2384. Add the company's real email address in script.js before publishing.";
-      return;
+    const submitButton = quoteForm.querySelector('button[type="submit"]');
+    const originalButtonText = submitButton.textContent;
+    submitButton.disabled = true;
+    submitButton.textContent = "Sending...";
+    formNote.textContent = "Sending your request...";
+
+    try {
+      const response = await fetch(`https://formsubmit.co/ajax/${BUSINESS_EMAIL}`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Accept": "application/json"
+        },
+        body: JSON.stringify(Object.fromEntries(new FormData(quoteForm)))
+      });
+      const result = await response.json();
+      if (!response.ok || result.success === "false" || result.success === false) {
+        throw new Error(result.message || "Submission failed");
+      }
+      quoteForm.reset();
+      formNote.textContent = "Thank you! Your estimate request has been sent to Braz Tree Services. We will contact you soon.";
+    } catch (error) {
+      formNote.textContent = "We couldn't send your request right now. Please call 774-274-2384 or try again in a moment.";
+    } finally {
+      submitButton.disabled = false;
+      submitButton.textContent = originalButtonText;
     }
-
-    const data = new FormData(quoteForm);
-    const subject = encodeURIComponent("Website estimate request - Braz Tree Services");
-    const body = encodeURIComponent(
-      `Name: ${data.get("name")}\nPhone: ${data.get("phone")}\nTown: ${data.get("town")}\nService: ${data.get("service")}\n\nProject details:\n${data.get("details")}`
-    );
-    window.location.href = `mailto:${BUSINESS_EMAIL}?subject=${subject}&body=${body}`;
-    formNote.textContent = "Your email app should open with the request prepared. Please send the email to complete your request.";
   });
 }
